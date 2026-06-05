@@ -1,0 +1,6 @@
+{
+    "files.associations": {
+        "motor.h": "c"
+    },
+    "cmake.sourceDirectory": "D:/桌面/FreeRTOS_project/FreeRTOS_transplantation/FreeRTOS/include"
+}

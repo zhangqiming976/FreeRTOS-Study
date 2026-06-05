@@ -1,0 +1,47 @@
+# ===== 编译生成的文件（最重要）=====
+# Objects 文件夹 - 所有编译中间文件
+/FreeRTOS_transplantation/Objects/
+*.o
+*.crf
+*.d
+*.axf
+*.hex
+*.bin
+*.map
+*.lst
+*.lnp
+*.sct
+*.dep
+*.htm
+*.iex
+*.bak
+
+# Listings 文件夹 - 列表文件
+/FreeRTOS_transplantation/Listings/
+
+# DebugConfig 文件夹 - 调试配置
+/FreeRTOS_transplantation/DebugConfig/
+
+# ===== IDE 配置文件（用户相关，不应共享）=====
+# Keil 用户个性化配置
+*.uvguix.*
+*.uvoptx
+*.uvprojx.user
+*.uvmpw.user
+
+# ===== VS Code 配置（团队可选）=====
+# 如果团队都用 VS Code，可以保留 .vscode/settings.json
+# 但日志文件必须忽略
+/FreeRTOS_transplantation/.vscode/*.log
+/FreeRTOS_transplantation/.vscode/*.log.lock
+
+# ===== 其他临时文件 =====
+*.scvd
+*.lock
+*.tmp
+Thumbs.db
+.DS_Store
+
+# ===== README 保留，但忽略编译报告 =====
+# README/ 文件夹保留 README.txt 即可
+/FreeRTOS_transplantation/README/*.txt
