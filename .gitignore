@@ -30,10 +30,11 @@
 *.uvmpw.user
 
 # ===== VS Code 配置（团队可选）=====
-# 如果团队都用 VS Code，可以保留 .vscode/settings.json
+# 如果团队都用 VS Code，可以保留 .vscode/settings.json要用·相对路径
 # 但日志文件必须忽略
-/FreeRTOS_transplantation/.vscode/*.log
-/FreeRTOS_transplantation/.vscode/*.log.lock
+/.vscode/*.log
+/.vscode/*.log.lock
+
 
 # ===== 其他临时文件 =====
 *.scvd

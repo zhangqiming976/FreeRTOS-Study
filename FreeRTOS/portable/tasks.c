@@ -367,7 +367,7 @@ typedef struct tskTaskControlBlock       /* The old naming convention is used to
         UBaseType_t uxCoreAffinityMask; /**< Used to link the task to certain cores.  UBaseType_t must have greater than or equal to the number of bits as configNUMBER_OF_CORES. */
     #endif
 
-    ListItem_t xStateListItem;                  /**< 任务挂靠的节点The list that the state list item of a task is reference from denotes the state of that task (Ready, Blocked, Suspended ). */
+    ListItem_t xStateListItem;                  /**< 任务挂靠的节点也是通过这个将该任务的TCB链接到对应的任务就绪链表中The list that the state list item of a task is reference from denotes the state of that task (Ready, Blocked, Suspended ). */
     ListItem_t xEventListItem;                  /**< 任务挂靠的节点Used to reference a task from an event list. */
     UBaseType_t uxPriority;                     /**< 任务优先级The priority of the task.  0 is the lowest priority. */
     StackType_t * pxStack;                      /**< 任务栈的起始地址Points to the start of the stack. */
@@ -1797,7 +1797,7 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
                                   UBaseType_t uxPriority,
                                   TaskHandle_t * const pxCreatedTask,
                                   TCB_t * pxNewTCB,
-                                  const MemoryRegion_t * const xRegions//内存保护区域的指针 )
+                                  const MemoryRegion_t * const xRegions/*内存保护区域的指针*/)
 {
     StackType_t * pxTopOfStack;
     UBaseType_t x;
@@ -3519,16 +3519,18 @@ static void prvInitialiseNewTask( TaskFunction_t pxTaskCode,
     }
 
 #endif /* ( ( INCLUDE_xTaskResumeFromISR == 1 ) && ( INCLUDE_vTaskSuspend == 1 ) ) */
-/*-----------------------------------------------------------*/
+/*创建idle任务-----------------------------------------------------------*/
 
 static BaseType_t prvCreateIdleTasks( void )
 {
     BaseType_t xReturn = pdPASS;
     BaseType_t xCoreID;
     char cIdleName[ configMAX_TASK_NAME_LEN ];
+    //IDLE任务的函数指针
     TaskFunction_t pxIdleTaskFunction = NULL;
     BaseType_t xIdleTaskNameIndex;
 
+    //得到IDLE任务的名字（字符串形式）
     for( xIdleTaskNameIndex = ( BaseType_t ) 0; xIdleTaskNameIndex < ( BaseType_t ) configMAX_TASK_NAME_LEN; xIdleTaskNameIndex++ )
     {
         cIdleName[ xIdleTaskNameIndex ] = configIDLE_TASK_NAME[ xIdleTaskNameIndex ];
@@ -3546,6 +3548,7 @@ static BaseType_t prvCreateIdleTasks( void )
         }
     }
 
+    //多核系统中，为其他核创建空闲任务
     /* Add each idle task at the lowest priority. */
     for( xCoreID = ( BaseType_t ) 0; xCoreID < ( BaseType_t ) configNUMBER_OF_CORES; xCoreID++ )
     {
@@ -3571,7 +3574,7 @@ static BaseType_t prvCreateIdleTasks( void )
 
         /* Update the idle task name with suffix to differentiate the idle tasks.
          * This function is not required in single core FreeRTOS since there is
-         * only one idle task. */
+         * only one idle task. 给不同核心的idle任务添加名字以供区分*/
         #if ( configNUMBER_OF_CORES > 1 )
         {
             /* Append the idle task number to the end of the name if there is space. */
@@ -3673,7 +3676,7 @@ static BaseType_t prvCreateIdleTasks( void )
     return xReturn;
 }
 
-/*-----------------------------------------------------------*/
+/*启动调度器-----------------------------------------------------------*/
 
 void vTaskStartScheduler( void )
 {
@@ -3748,7 +3751,8 @@ void vTaskStartScheduler( void )
          * portable interface. */
 
         /* The return value for xPortStartScheduler is not required
-         * hence using a void datatype. */
+         * hence using a void datatype. 
+         实际启动调度器的位置*/
         ( void ) xPortStartScheduler();
 
         /* In most cases, xPortStartScheduler() will not return. If it
@@ -5755,7 +5759,7 @@ void vTaskMissedYield( void )
  * language extensions.  The equivalent prototype for this function is:
  *
  * void prvIdleTask( void *pvParameters );
- *
+ *空闲任务函数主体
  */
 
 static portTASK_FUNCTION( prvIdleTask, pvParameters )
@@ -5782,7 +5786,7 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
     for( ; configCONTROL_INFINITE_LOOP(); )
     {
         /* See if any tasks have deleted themselves - if so then the idle task
-         * is responsible for freeing the deleted task's TCB and stack. */
+         * is responsible for freeing the deleted task's TCB and stack.假如有任务删除了自己，IDLE任务可以帮他free掉TCB */
         prvCheckTasksWaitingTermination();
 
         #if ( configUSE_PREEMPTION == 0 )
@@ -5795,6 +5799,7 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
         }
         #endif /* configUSE_PREEMPTION */
 
+        //抢占式的机制
         #if ( ( configUSE_PREEMPTION == 1 ) && ( configIDLE_SHOULD_YIELD == 1 ) )
         {
             /* When using preemption tasks of equal priority will be
@@ -5806,7 +5811,8 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
              * the list, and an occasional incorrect value will not matter.  If
              * the ready list at the idle priority contains one more task than the
              * number of idle tasks, which is equal to the configured numbers of cores
-             * then a task other than the idle task is ready to execute. */
+             * then a task other than the idle task is ready to execute.
+             * 说明与空闲任务优先级相同的任务不止一个，此时空闲任务会主动让出CPU，可以时间片轮转 */
             if( listCURRENT_LIST_LENGTH( &( pxReadyTasksLists[ tskIDLE_PRIORITY ] ) ) > ( UBaseType_t ) configNUMBER_OF_CORES )
             {
                 taskYIELD();
@@ -5818,6 +5824,7 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
         }
         #endif /* ( ( configUSE_PREEMPTION == 1 ) && ( configIDLE_SHOULD_YIELD == 1 ) ) */
 
+        //空闲任务钩子函数
         #if ( configUSE_IDLE_HOOK == 1 )
         {
             /* Call the user defined function from within the idle task. */
@@ -5828,7 +5835,8 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
         /* This conditional compilation should use inequality to 0, not equality
          * to 1.  This is to ensure portSUPPRESS_TICKS_AND_SLEEP() is called when
          * user defined low power mode  implementations require
-         * configUSE_TICKLESS_IDLE to be set to a value other than 1. */
+         * configUSE_TICKLESS_IDLE to be set to a value other than 1.
+         * 无滴答空闲模式关闭系统tick */
         #if ( configUSE_TICKLESS_IDLE != 0 )
         {
             TickType_t xExpectedIdleTime;
@@ -5837,17 +5845,19 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
              * each iteration of the idle task.  Therefore, a preliminary
              * test of the expected idle time is performed without the
              * scheduler suspended.  The result here is not necessarily
-             * valid. */
+             * valid. 
+             * 获取当前进入异常idle模式的时间*/
             xExpectedIdleTime = prvGetExpectedIdleTime();
 
             if( xExpectedIdleTime >= ( TickType_t ) configEXPECTED_IDLE_TIME_BEFORE_SLEEP )
             {
-                vTaskSuspendAll();
+                vTaskSuspendAll();//挂起调度器，不让任务切换
                 {
                     /* Now the scheduler is suspended, the expected idle
                      * time can be sampled again, and this time its value can
                      * be used. */
                     configASSERT( xNextTaskUnblockTime >= xTickCount );
+                    //重新计算空闲时间
                     xExpectedIdleTime = prvGetExpectedIdleTime();
 
                     /* Define the following macro to set xExpectedIdleTime to 0
@@ -5858,7 +5868,7 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
                     if( xExpectedIdleTime >= ( TickType_t ) configEXPECTED_IDLE_TIME_BEFORE_SLEEP )
                     {
                         traceLOW_POWER_IDLE_BEGIN();
-                        portSUPPRESS_TICKS_AND_SLEEP( xExpectedIdleTime );
+                        portSUPPRESS_TICKS_AND_SLEEP( xExpectedIdleTime );  //进入深度睡眠
                         traceLOW_POWER_IDLE_END();
                     }
                     else
@@ -5866,7 +5876,7 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
                         mtCOVERAGE_TEST_MARKER();
                     }
                 }
-                ( void ) xTaskResumeAll();
+                ( void ) xTaskResumeAll();  //恢复调度器
             }
             else
             {
@@ -5875,6 +5885,7 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
         }
         #endif /* configUSE_TICKLESS_IDLE */
 
+        //多核空闲任务管理
         #if ( ( configNUMBER_OF_CORES > 1 ) && ( configUSE_PASSIVE_IDLE_HOOK == 1 ) )
         {
             /* Call the user defined function from within the idle task.  This
@@ -6019,19 +6030,23 @@ static portTASK_FUNCTION( prvIdleTask, pvParameters )
     }
 
 #endif /* portUSING_MPU_WRAPPERS */
-/*-----------------------------------------------------------*/
+/*初始化任务相关的链表，之后通过vListInsertEnd接口将任务TCB链接到对应任务就绪表-----------------------------------------------------------*/
 
 static void prvInitialiseTaskLists( void )
 {
     UBaseType_t uxPriority;
 
+    //根据可设置的优先级等级，将每个优先定义成一个对应该就绪链表的链表头
     for( uxPriority = ( UBaseType_t ) 0U; uxPriority < ( UBaseType_t ) configMAX_PRIORITIES; uxPriority++ )
     {
+        //初始化对应优先级的就绪链表的链表头
         vListInitialise( &( pxReadyTasksLists[ uxPriority ] ) );
     }
 
+    //初始化延时链表和延时超时就绪链表
     vListInitialise( &xDelayedTaskList1 );
     vListInitialise( &xDelayedTaskList2 );
+    //阻塞链表的链表头
     vListInitialise( &xPendingReadyList );
 
     #if ( INCLUDE_vTaskDelete == 1 )
@@ -6042,12 +6057,14 @@ static void prvInitialiseTaskLists( void )
 
     #if ( INCLUDE_vTaskSuspend == 1 )
     {
+        //初始化手动挂起链表的链表头
         vListInitialise( &xSuspendedTaskList );
     }
     #endif /* INCLUDE_vTaskSuspend */
 
     /* Start with pxDelayedTaskList using list1 and the pxOverflowDelayedTaskList
      * using list2. */
+    //定义指向链表头的指针，分别指向延时任务链表和超时任务链表
     pxDelayedTaskList = &xDelayedTaskList1;
     pxOverflowDelayedTaskList = &xDelayedTaskList2;
 }
