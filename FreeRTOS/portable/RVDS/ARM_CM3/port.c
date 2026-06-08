@@ -217,16 +217,27 @@ __asm void vPortSVCHandler( void )
 /* *INDENT-OFF* */
     PRESERVE8
 
-    ldr r3, = pxCurrentTCB   /* Restore the context. */
-    ldr r1, [ r3 ] /* Use pxCurrentTCBConst to get the pxCurrentTCB address. */
-    ldr r0, [ r1 ]           /* The first item in pxCurrentTCB is the task top of stack. */
-    ldmia r0 !, { r4 - r11 } /* Pop the registers that are not automatically saved on exception entry and the critical nesting count. */
-    msr psp, r0 /* Restore the task stack pointer. */
-    isb
-    mov r0, # 0
-    msr basepri, r0
-    orr r14, # 0xd
-    bx r14
+    ldr r3, = pxCurrentTCB   /* Restore the context. 将当前任务TCB指针的地址加载到r3*/
+
+    ldr r1, [ r3 ] /* Use pxCurrentTCBConst to get the pxCurrentTCB address. 
+    通过解引用当前任务TCB指针的地址，得到当前任务TCB的地址*/
+
+    ldr r0, [ r1 ]           /* The first item in pxCurrentTCB is the task top of stack. 
+    因为TCB结构体变量的首个成员就是该任务的栈顶指针通过解引用这个TCB的地址，就可以获取当前执行任务的栈顶指针*/
+
+    ldmia r0 !, { r4 - r11 } /* Pop the registers that are not automatically saved on exception entry and the critical nesting count. 、
+    ldm多寄存器加载，ia加载后指针递增 ！表示r0的值改变后重新赋值给r0，{r4-r11}表示被加载数是r4到r11
+    加载后，r0等于最新的栈顶指针*/
+
+    msr psp, r0 /* Restore the task stack pointer. 
+    将当前任务的栈顶指针给堆栈指针*/
+
+    isb//指令同步屏障，确保上述指令已经执行完成
+    mov r0, # 0 //将立即数0放入r0
+    msr basepri, r0 //将basepri这个特殊寄存器加载0，因为这个寄存器会屏蔽优先级数值比他大的中断（屏蔽就是关中断的意思）
+    //但是写0，就是不屏蔽任何中断也就是开中断意思
+    orr r14, # 0xd  //orr将寄存器的值按位或某个数，会设置要使用任务堆栈，然后异常返回后，切换到任务
+    bx r14      //BX r14，r14就是返回地址
 /* *INDENT-ON* */
 }
 /*-----------------------------------------------------------*/
@@ -236,19 +247,23 @@ __asm void prvStartFirstTask( void )
 /* *INDENT-OFF* */
     PRESERVE8
 
-    /* Use the NVIC offset register to locate the stack. */
-    ldr r0, =0xE000ED08
-    ldr r0, [ r0 ]
-    ldr r0, [ r0 ]
+    /* Use the NVIC offset register to locate the stack. 将向量表寄存器的地址传入*/
+    ldr r0, =0xE000ED08     //获取向量表寄存器地址
+    ldr r0, [ r0 ]          //解引用该向量表地址，得到向量表的第一个成员，也就是堆栈指针的地址
+    ldr r0, [ r0 ]          //借引用堆栈指针的地址，得到实际堆栈的指针
 
-    /* Set the msp back to the start of the stack. */
+    /* Set the msp back to the start of the stack. 
+    msr指令的意思就是通过将r0的值移动到特殊寄存器msp中，
+    也就是初始化堆栈指针
+    */
     msr msp, r0
-    /* Globally enable interrupts. */
+    /* Globally enable interrupts. 
+    使能中断*/
     cpsie i
     cpsie f
     dsb
     isb
-    /* Call SVC to start the first task. */
+    /* Call SVC to start the first task. 调用svc中断*/
     svc 0
     nop
     nop
@@ -345,13 +360,13 @@ BaseType_t xPortStartScheduler( void )
     }
     #endif /* configASSERT_DEFINED */
 
-    /* Make PendSV and SysTick the lowest priority interrupts. */
+    /* Make PendSV and SysTick the lowest priority interrupts. 将两个系统异常的优先级设置为最低*/
     portNVIC_SHPR3_REG |= portNVIC_PENDSV_PRI;
 
     portNVIC_SHPR3_REG |= portNVIC_SYSTICK_PRI;
 
     /* Start the timer that generates the tick ISR.  Interrupts are disabled
-     * here already. */
+     * here already. 设置systick中断*/
     vPortSetupTimerInterrupt();
 
     /* Initialise the critical nesting count ready for the first task. */
@@ -713,7 +728,8 @@ void xPortSysTickHandler( void )
         portNVIC_SYSTICK_CTRL_REG = 0UL;
         portNVIC_SYSTICK_CURRENT_VALUE_REG = 0UL;
 
-        /* Configure SysTick to interrupt at the requested rate. */
+        /* Configure SysTick to interrupt at the requested rate.设置重装载值，设置中断的间隔、
+        开启中断配置时钟，使能计数器 */
         portNVIC_SYSTICK_LOAD_REG = ( configSYSTICK_CLOCK_HZ / configTICK_RATE_HZ ) - 1UL;
         portNVIC_SYSTICK_CTRL_REG = ( portNVIC_SYSTICK_CLK_BIT_CONFIG | portNVIC_SYSTICK_INT_BIT | portNVIC_SYSTICK_ENABLE_BIT );
     }
