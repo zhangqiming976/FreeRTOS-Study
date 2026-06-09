@@ -84,7 +84,7 @@ typedef unsigned long    UBaseType_t;
 
 /*-----------------------------------------------------------*/
 
-/* Scheduler utilities. */
+/* Scheduler utilities. 任务调度工具*/
 #define portYIELD()                                     \
     {                                                   \
         /* Set a PendSV to request a context switch. */ \
